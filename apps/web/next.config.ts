@@ -1,9 +1,10 @@
 import type { NextConfig } from 'next';
 import { SITE_URL } from './src/lib/site';
 
-// Proxy target for same-origin /api calls (dev server & direct container access).
-// In production Caddy routes /api/* straight to the NestJS API before it reaches Next.
-const internalApi = process.env.INTERNAL_API_URL ?? 'http://127.0.0.1:4000';
+// Proxy target for same-origin /api calls. On VPS this is the internal API
+// container; on Vercel it must be the public NestJS API URL.
+const internalApi =
+  process.env.INTERNAL_API_URL ?? process.env.API_URL ?? 'http://127.0.0.1:4000';
 
 const nextConfig: NextConfig = {
   output: 'standalone',  // One canonical host: www → apex as a permanent 301, so the same page is
