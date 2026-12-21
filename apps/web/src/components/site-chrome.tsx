@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 export function isStorefrontRoute(pathname: string) {
   return pathname === '/' || pathname === '/cart' || pathname === '/checkout' ||
     pathname.startsWith('/products/') || pathname.startsWith('/order/') ||
-    pathname.startsWith('/orders/') || pathname.startsWith('/payment/');
+    pathname.startsWith('/orders/') || pathname.startsWith('/payment/') || pathname === '/login';
 }
 
 /**

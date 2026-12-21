@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ApiError, api, getLocalCity, sendOtp, setLocalCity, verifyOtp } from '@/lib/api';
 import type { City, MeResponse } from '@/lib/types';
+import { StoreHeader } from '@/components/storefront';
+import styles from './storefront.module.css';
 
 const IRANIAN_MOBILE = /^09\d{9}$/;
 const OTP_CODE = /^\d{4,8}$/;
@@ -145,7 +147,10 @@ export function LoginForm() {
   };
 
   return (
-    <div className="auth-card">
+    <div className={`${styles.store} auth-store-page`}>
+      <div className={styles.shell}>
+        <StoreHeader />
+        <div className="auth-card">
       {step === 'phone' ? (
         <form onSubmit={submitPhone} noValidate>
           <h1>ورود به شهرجو</h1>
@@ -210,6 +215,8 @@ export function LoginForm() {
           </div>
         </form>
       )}
+        </div>
+      </div>
     </div>
   );
 }
