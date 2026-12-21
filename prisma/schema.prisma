@@ -197,6 +197,7 @@ model User {
   dmConvosB     PrivateConversation[] @relation("DmConvUserB")
   dmMessages    PrivateMessage[]
   wallReads     WallRead[]
+  storeOrders   StoreOrder[]
 
   @@index([cityId])
   @@index([referredByUserId])
@@ -211,6 +212,8 @@ model UserProfile {
   birthDate DateTime? @map("birth_date")
   email     String?   @unique
   website   String?
+  address   String?   @db.VarChar(1000)
+  postalCode String?  @map("postal_code") @db.VarChar(20)
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
 
@@ -1084,8 +1087,25 @@ model WallRead {
 
 
 // ================= Shoe store (additive e-commerce groundwork) =================
-enum StoreOrderStatus { PENDING_PAYMENT PAID CANCELLED FAILED }
-enum StorePaymentStatus { PENDING SUCCESS FAILED CANCELLED }
+enum StoreOrderStatus {
+  PENDING_PAYMENT
+  PAID
+  CANCELLED
+  FAILED
+}
+
+enum StorePaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+}
+
+enum StoreFulfillmentStatus {
+  PENDING
+  SHIPPED
+  DELIVERED
+}
 
 model StoreProduct {
   id          Int      @id @default(autoincrement())
@@ -1126,14 +1146,21 @@ model StoreOrder {
   id            Int             @id @default(autoincrement())
   invoiceNumber String          @unique @map("invoice_number") @db.VarChar(80)
   status        StoreOrderStatus @default(PENDING_PAYMENT)
+  fulfillmentStatus StoreFulfillmentStatus @default(PENDING) @map("fulfillment_status")
+  trackingCode  String?         @map("tracking_code") @db.VarChar(120)
+  shippedAt     DateTime?       @map("shipped_at")
   customerName  String          @map("customer_name") @db.VarChar(120)
   mobile        String          @db.VarChar(15)
   address       String          @db.VarChar(1000)
   amount        BigInt          // immutable server-calculated Rial total
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
+  userId        Int?            @map("user_id")
+  postalCode    String?         @map("postal_code") @db.VarChar(20)
+  user          User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   items         StoreOrderItem[]
   attempts      StorePaymentAttempt[]
+  @@index([userId, createdAt])
   @@index([status, createdAt])
   @@map("store_orders")
 }

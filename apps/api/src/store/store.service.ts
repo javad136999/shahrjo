@@ -2,13 +2,18 @@ import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableE
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
+import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const SEPAL_MIN_RIAL = 100_000n;
 export function validateSepalAmount(amount: bigint): void { if (amount < SEPAL_MIN_RIAL) throw new BadRequestException('Sepal payment minimum is 100000 Rial'); }
 export function paymentCallbackIdentityMatches(attempt: { paymentNumber: string | null; invoiceNumber: string; orderInvoice: string }, query: { paymentNumber?: string; invoiceNumber?: string }): boolean { return !!query.paymentNumber && !!query.invoiceNumber && attempt.paymentNumber === query.paymentNumber && attempt.invoiceNumber === query.invoiceNumber && attempt.orderInvoice === query.invoiceNumber; }
 export function verifiedAmountMatches(expected: bigint, actual: number | string | undefined): boolean { try { return actual !== undefined && BigInt(actual) === expected; } catch { return false; } }
-export function isValidIranianMobile(value: string): boolean { return /^(?:\+98|0098|0)?9\d{9}$/.test(value.replace(/[\s-]/g, '')); }
+function normalizeIranianDigits(value: string): string {
+  return value.replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+}
+export function isValidIranianMobile(value: string): boolean { return /^(?:\+98|0098|0)?9\d{9}$/.test(normalizeIranianDigits(value).replace(/[\s-]/g, '')); }
 export function safeRial(value: bigint): number { const n = Number(value); if (!Number.isSafeInteger(n)) throw new BadRequestException('Price is outside the supported range'); return n; }
 export function isSepalSuccess(value: unknown): boolean { return value === true || value === 1 || value === '1'; }
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -70,15 +75,37 @@ export class StoreService {
     }); return this.mapProduct({ ...p, price: safeRial(p.variants.reduce((low, v) => v.price < low ? v.price : low, p.variants[0]?.price ?? 0n)), sizes: [...new Set(p.variants.map(v => Number(v.size)).filter(Number.isFinite))] }); }
     catch (e) { if ((e as { code?: string })?.code === 'P2002') throw new BadRequestException('Slug or SKU is already in use'); throw e; }
   }
-  async createOrder(dto: { customerName: string; mobile: string; address: string; items: { variantId: number; quantity: number }[] }) {
-    if (!dto || typeof dto.customerName !== 'string' || !dto.customerName.trim() || dto.customerName.length > 120 || typeof dto.mobile !== 'string' || !isValidIranianMobile(dto.mobile) || typeof dto.address !== 'string' || !dto.address.trim() || dto.address.length > 1000) throw new BadRequestException('Valid customer name, Iranian mobile and delivery address are required');
+  async createOrder(dto: { customerName: string; mobile: string; address: string; postalCode: string; items: { variantId: number; quantity: number }[] }, user?: Pick<User, 'id'>) {
+    if (!dto || typeof dto.customerName !== 'string' || !dto.customerName.trim() || dto.customerName.length > 120 || typeof dto.mobile !== 'string' || !isValidIranianMobile(dto.mobile) || typeof dto.address !== 'string' || !dto.address.trim() || dto.address.length > 1000 || typeof dto.postalCode !== 'string' || !/^[0-9۰-۹٠-٩]{10}$/.test(dto.postalCode.trim())) throw new BadRequestException('نام، موبایل معتبر، نشانی و کد پستی ۱۰ رقمی لازم است');
+    const mobile = normalizeIranianDigits(dto.mobile).replace(/[\s-]/g, '');
+    const postalCode = normalizeIranianDigits(dto.postalCode.trim());
+    const address = dto.address.trim();
+    const customerName = dto.customerName.trim();
     if (!Array.isArray(dto.items) || dto.items.length < 1 || dto.items.length > 30) throw new BadRequestException('Order must contain 1-30 items');
     const merged = new Map<number, number>(); for (const i of dto.items) { if (!i || !Number.isInteger(i.variantId) || i.variantId < 1 || !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 20) throw new BadRequestException('Invalid item quantity'); merged.set(i.variantId, (merged.get(i.variantId) || 0) + i.quantity); }
     const variants = await this.prisma.storeVariant.findMany({ where: { id: { in: [...merged.keys()] }, isActive: true, product: { isActive: true, published: true } }, include: { product: { select: { name: true } } } });
     if (variants.length !== merged.size) throw new BadRequestException('A product variant is unavailable'); let amount = 0n;
     const items = variants.map(v => { const quantity = merged.get(v.id)!; if (v.stock < quantity) throw new BadRequestException('Insufficient stock'); amount += v.price * BigInt(quantity); return { variantId: v.id, quantity, unitPrice: v.price, productName: v.product.name, sku: v.sku, size: v.size, color: v.color }; });
     validateSepalAmount(amount); safeRial(amount); const invoiceNumber = `SJ-${Date.now()}-${randomUUID().slice(0, 8)}`;
-    const order = await this.prisma.$transaction(async tx => { for (const item of items) { const changed = await tx.storeVariant.updateMany({ where: { id: item.variantId, stock: { gte: item.quantity }, isActive: true, product: { isActive: true, published: true } }, data: { stock: { decrement: item.quantity } } }); if (changed.count !== 1) throw new BadRequestException('Stock changed; please retry'); } return tx.storeOrder.create({ data: { invoiceNumber, customerName: dto.customerName.trim(), mobile: dto.mobile.replace(/[\s-]/g, ''), address: dto.address.trim(), amount, items: { create: items } }, select: { id: true, invoiceNumber: true, amount: true } }); });
+    const order = await this.prisma.$transaction(async tx => {
+      for (const item of items) {
+        const changed = await tx.storeVariant.updateMany({ where: { id: item.variantId, stock: { gte: item.quantity }, isActive: true, product: { isActive: true, published: true } }, data: { stock: { decrement: item.quantity } } });
+        if (changed.count !== 1) throw new BadRequestException('Stock changed; please retry');
+      }
+      const created = await tx.storeOrder.create({
+        data: { invoiceNumber, customerName, mobile, address, postalCode, userId: user?.id ?? null, amount, items: { create: items } },
+        select: { id: true, invoiceNumber: true, amount: true },
+      });
+      if (user) {
+        await tx.user.update({ where: { id: user.id }, data: { fullName: customerName } });
+        await tx.userProfile.upsert({
+          where: { userId: user.id },
+          create: { userId: user.id, address, postalCode },
+          update: { address, postalCode },
+        });
+      }
+      return created;
+    });
     return { id: order.id, orderId: order.id, invoiceNumber: order.invoiceNumber, amount: safeRial(order.amount) };
   }
   async startPayment(orderId: number) {
@@ -105,4 +132,27 @@ export class StoreService {
     return { status: 'PAID', invoiceNumber: attempt.invoiceNumber };
   }
   async adminOrders() { const rows = await this.prisma.storeOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { items: true, attempts: { select: { id: true, status: true, referenceNumber: true, verifiedAt: true, createdAt: true } } } }); return rows.map(o => ({ ...o, amount: safeRial(o.amount), items: o.items.map(i => ({ ...i, unitPrice: safeRial(i.unitPrice) })) })); }
+  async adminUpdateShipment(id: number, dto: { fulfillmentStatus: 'SHIPPED' | 'DELIVERED'; trackingCode?: string }) {
+    if (!Number.isInteger(id) || id < 1) throw new BadRequestException('Invalid order ID');
+    if (!dto || typeof dto !== 'object' || Array.isArray(dto) || !['SHIPPED', 'DELIVERED'].includes(dto.fulfillmentStatus) || (dto.trackingCode !== undefined && typeof dto.trackingCode !== 'string')) throw new BadRequestException('Invalid shipment payload');
+    const trackingCode = typeof dto.trackingCode === 'string' ? dto.trackingCode.trim() : undefined;
+    if (trackingCode !== undefined && (trackingCode.length < 1 || trackingCode.length > 120)) throw new BadRequestException('Tracking code must be 1-120 characters');
+    if (dto.fulfillmentStatus === 'SHIPPED' && !trackingCode) throw new BadRequestException('Tracking code is required when shipping');
+
+    const order = await this.prisma.storeOrder.findUnique({ where: { id } });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.status !== 'PAID') throw new BadRequestException('Only paid orders can be shipped');
+    if (order.fulfillmentStatus === 'DELIVERED') throw new BadRequestException('Delivered orders cannot be downgraded');
+    if (dto.fulfillmentStatus === 'DELIVERED' && order.fulfillmentStatus !== 'SHIPPED') throw new BadRequestException('Order must be shipped before delivery');
+
+    const where = { id, status: 'PAID' as const, fulfillmentStatus: order.fulfillmentStatus };
+    const data = dto.fulfillmentStatus === 'SHIPPED'
+      ? { fulfillmentStatus: 'SHIPPED' as const, trackingCode, shippedAt: order.shippedAt ?? new Date() }
+      : { fulfillmentStatus: 'DELIVERED' as const };
+    const changed = await this.prisma.storeOrder.updateMany({ where, data });
+    if (!changed.count) throw new BadRequestException('Order shipment state changed; please retry');
+    const updated = await this.prisma.storeOrder.findUnique({ where: { id }, include: { items: true } });
+    if (!updated) throw new NotFoundException('Order not found');
+    return { ...updated, amount: safeRial(updated.amount), items: updated.items.map(item => ({ ...item, unitPrice: safeRial(item.unitPrice) })) };
+  }
 }

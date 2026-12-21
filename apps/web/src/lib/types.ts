@@ -31,6 +31,8 @@ export interface MeResponse {
   status: string;
   roles: string[];
   createdAt: string;
+  address: string | null;
+  postalCode: string | null;
 }
 
 export interface VerifyOtpResponse extends Tokens {

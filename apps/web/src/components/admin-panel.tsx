@@ -87,6 +87,7 @@ function formatToman(amount: number): string {
 export function AdminPanel() {
   const router = useRouter();
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [hasStoreRole, setHasStoreRole] = useState(false);
   const [canDeleteServiceListings, setCanDeleteServiceListings] = useState(false);
   const [canViewRewardUsers, setCanViewRewardUsers] = useState(false);
   const [canManageRewardUsers, setCanManageRewardUsers] = useState(false);
@@ -145,6 +146,12 @@ export function AdminPanel() {
       try {
         const me = await getProfile();
         if (!alive) return;
+        setHasStoreRole(me.roles.includes('STORE_ADMIN'));
+        const isStoreOnly = me.roles.includes('STORE_ADMIN') && !me.roles.some((role) => ['SUPER_ADMIN', 'PROVINCE_ADMIN', 'CITY_ADMIN'].includes(role));
+        if (isStoreOnly) {
+          router.replace('/admin/store');
+          return;
+        }
         const isAdmin = me.roles.some((r) => r !== 'USER');
         const canViewRewards = me.roles.some((role) => ['SUPER_ADMIN', 'PROVINCE_ADMIN', 'CITY_ADMIN'].includes(role));
         const canManageRewards = me.roles.some((role) => ['SUPER_ADMIN', 'PROVINCE_ADMIN'].includes(role));
@@ -243,6 +250,7 @@ export function AdminPanel() {
           <h1>پنل مدیریت</h1>
           <p className="muted">تأیید آگهی‌ها، کسب‌وکارها و اشتراک‌های پرداخت‌شده</p>
         </div>
+        {hasStoreRole && <Link href="/admin/store" className="btn btn-ghost">مدیریت فروشگاه</Link>}
       </section>
 
       {overview && (

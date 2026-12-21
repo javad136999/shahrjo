@@ -3,6 +3,11 @@ import type { User } from '@prisma/client';
 import { RbacService } from '../rbac/rbac.service';
 import { PrismaService } from '../prisma/prisma.service';
 
+function normalizeIranianDigits(value: string): string {
+  return value.replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+}
+
 export interface MeResponse {
   id: number;
   phone: string;
@@ -10,6 +15,8 @@ export interface MeResponse {
   avatarUrl: string | null;
   cityId: number | null;
   hasSelectedCity: boolean;
+  address: string | null;
+  postalCode: string | null;
   status: string;
   roles: string[];
   createdAt: Date;
@@ -30,6 +37,8 @@ export interface UpdateProfileDto {
   avatarUrl?: string;
   /** First-run city selection (Phase 3): an active city id. */
   cityId?: number;
+  address?: string;
+  postalCode?: string;
 }
 
 @Injectable()
@@ -40,7 +49,13 @@ export class UsersService {
   ) {}
 
   async getMe(user: User): Promise<MeResponse> {
-    const roles = await this.rbac.getRoles(user.id);
+    const [roles, profile] = await Promise.all([
+      this.rbac.getRoles(user.id),
+      this.prisma.userProfile.findUnique({
+        where: { userId: user.id },
+        select: { address: true, postalCode: true },
+      }),
+    ]);
     return {
       id: user.id,
       phone: user.phone,
@@ -48,6 +63,8 @@ export class UsersService {
       avatarUrl: user.avatarUrl,
       cityId: user.cityId,
       hasSelectedCity: user.cityId !== null,
+      address: profile?.address ?? null,
+      postalCode: profile?.postalCode ?? null,
       status: user.status,
       roles,
       createdAt: user.createdAt,
@@ -89,6 +106,24 @@ export class UsersService {
       });
       if (!city) throw new NotFoundException('شهر انتخاب‌شده یافت نشد');
       data.cityId = city.id;
+    }
+
+    const postalCode = typeof dto.postalCode === 'string'
+      ? normalizeIranianDigits(dto.postalCode)
+      : undefined;
+    if (dto.address !== undefined || postalCode !== undefined) {
+      await this.prisma.userProfile.upsert({
+        where: { userId: user.id },
+        create: {
+          userId: user.id,
+          address: dto.address?.trim() || null,
+          postalCode: postalCode ?? null,
+        },
+        update: {
+          ...(dto.address !== undefined ? { address: dto.address.trim() || null } : {}),
+          ...(postalCode !== undefined ? { postalCode } : {}),
+        },
+      });
     }
 
     const updated = Object.keys(data).length

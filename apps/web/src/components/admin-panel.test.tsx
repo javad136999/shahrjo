@@ -378,7 +378,7 @@ describe('AdminPanel', () => {
         id: 31,
         name: 'کافهٔ پرداخت‌شده',
         status: 'PENDING',
-        subscriptionExpiresAt: '2026-12-11T00:00:00.000Z',
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         payment: {
           id: 9,
           provider: 'BAZAAR',

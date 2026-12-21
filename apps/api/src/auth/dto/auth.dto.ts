@@ -46,4 +46,14 @@ export class UpdateProfileDto {
   @IsInt()
   @Min(1)
   cityId?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9۰-۹٠-٩]{10}$/, { message: 'کد پستی باید ۱۰ رقم باشد' })
+  postalCode?: string;
 }

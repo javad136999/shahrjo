@@ -185,6 +185,7 @@ export class AuthService {
     // OTP verification both completes signup and signs the referred member in.
     // Re-evaluating on later sign-ins also safely repairs an interrupted grant.
     if (user.referredByUserId) await grantReferralMilestones(this.prisma, user.referredByUserId);
+    await this.ensureStoreManager(user);
 
     return this.issueTokens(user, input.ip, input.userAgent);
   }
@@ -263,6 +264,27 @@ export class AuthService {
   }
 
   // ================= helpers =================
+
+  private async ensureStoreManager(user: User): Promise<void> {
+    const configuredPhone = this.config.get<string>('STORE_ADMIN_PHONE');
+    if (!configuredPhone || normalizePhone(configuredPhone) !== user.phone) return;
+
+    const role = await this.prisma.role.findUnique({
+      where: { code: 'STORE_ADMIN' },
+      select: { id: true },
+    });
+    if (!role) {
+      this.logger.error('STORE_ADMIN role is missing; apply the store-manager migration.');
+      return;
+    }
+
+    // Preserve any existing admin assignment; bootstrap only users without one.
+    await this.prisma.adminUser.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, roleId: role.id },
+      update: {},
+    });
+  }
 
   private async issueTokens(user: User, ip: string, userAgent?: string): Promise<AuthTokens> {
     const refreshSecret = this.require('JWT_REFRESH_SECRET');

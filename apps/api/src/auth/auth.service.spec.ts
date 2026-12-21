@@ -26,6 +26,8 @@ function makePrisma() {
     otpCode: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     user: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     userSession: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    role: { findUnique: jest.fn() },
+    adminUser: { upsert: jest.fn() },
   };
 }
 
@@ -249,6 +251,8 @@ describe('AuthService.verifyOtp', () => {
 
     const result = await service.verifyOtp({ phone: PHONE, code: '12345', ip: 'ip1', userAgent: 'jest' });
 
+    expect(prisma.role.findUnique).not.toHaveBeenCalled();
+    expect(prisma.adminUser.upsert).not.toHaveBeenCalled();
     expect(result.user).toEqual({ id: 1, phone: PHONE, fullName: null, avatarUrl: null, cityId: 42 });
     const payload = (await jwt.verifyAsync(result.accessToken)) as { sub: number; phone: string };
     expect(payload.sub).toBe(1);
@@ -537,6 +541,31 @@ describe('AuthService sessions (session security)', () => {
     expect(prisma.userSession.updateMany).toHaveBeenCalledWith({
       where: { userId: 1, revokedAt: null },
       data: { revokedAt: expect.any(Date), expiresAt: expect.any(Date) },
+    });
+  });
+});
+
+describe('AuthService store manager provisioning', () => {
+  it('grants only the configured store role after successful phone OTP verification', async () => {
+    const { service, prisma } = makeService({ STORE_ADMIN_PHONE: PHONE });
+    prisma.otpCode.findFirst.mockResolvedValue(activeOtpRow('12345'));
+    prisma.otpCode.updateMany.mockResolvedValue({ count: 1 });
+    prisma.user.findUnique.mockResolvedValue(activeUser);
+    prisma.user.update.mockResolvedValue(activeUser);
+    prisma.role.findUnique.mockResolvedValue({ id: 8 });
+    prisma.adminUser.upsert.mockResolvedValue({});
+    prisma.userSession.create.mockResolvedValue({});
+
+    await service.verifyOtp({ phone: PHONE, code: '12345', ip: 'ip1' });
+
+    expect(prisma.role.findUnique).toHaveBeenCalledWith({
+      where: { code: 'STORE_ADMIN' },
+      select: { id: true },
+    });
+    expect(prisma.adminUser.upsert).toHaveBeenCalledWith({
+      where: { userId: activeUser.id },
+      create: { userId: activeUser.id, roleId: 8 },
+      update: {},
     });
   });
 });

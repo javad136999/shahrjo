@@ -14,7 +14,11 @@ const baseUser = {
 } as unknown as User;
 
 function makeService() {
-  const prisma = { user: { update: jest.fn() }, city: { findFirst: jest.fn() } };
+  const prisma = {
+    user: { update: jest.fn() },
+    userProfile: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
+    city: { findFirst: jest.fn() },
+  };
   const rbac = { getRoles: jest.fn().mockResolvedValue(['USER']) };
   const service = new UsersService(prisma as unknown as PrismaService, rbac as unknown as RbacService);
   return { service, prisma, rbac };
@@ -42,6 +46,14 @@ describe('UsersService.getMe', () => {
     expect(me.hasSelectedCity).toBe(false);
     expect(me.cityId).toBeNull();
   });
+
+  it('returns saved address and postal code from the user profile', async () => {
+    const { service, prisma } = makeService();
+    prisma.userProfile.findUnique.mockResolvedValue({ address: 'خیابان آزادی', postalCode: '1234567890' });
+    const me = await service.getMe(baseUser);
+    expect(me.address).toBe('خیابان آزادی');
+    expect(me.postalCode).toBe('1234567890');
+  });
 });
 
 describe('UsersService.updateMe', () => {
@@ -62,6 +74,17 @@ describe('UsersService.updateMe', () => {
     const { service, prisma } = makeService();
     await service.updateMe(baseUser, {});
     expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('saves the shipping address and normalizes Persian postal digits', async () => {
+    const { service, prisma } = makeService();
+    prisma.userProfile.findUnique.mockResolvedValue({ address: 'تهران، آزادی', postalCode: '1234567890' });
+    await service.updateMe(baseUser, { address: ' تهران، آزادی ', postalCode: '۱۲۳۴۵۶۷۸۹۰' });
+    expect(prisma.userProfile.upsert).toHaveBeenCalledWith({
+      where: { userId: 1 },
+      create: { userId: 1, address: 'تهران، آزادی', postalCode: '1234567890' },
+      update: { address: 'تهران، آزادی', postalCode: '1234567890' },
+    });
   });
 
   it('selects a city (Phase 3): validates it is active, then saves cityId', async () => {

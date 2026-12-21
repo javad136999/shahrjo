@@ -73,7 +73,7 @@ export function AdminStore() {
   if (!allowed && !error) return <main className={styles.page} aria-busy="true"><p>در حال بررسی دسترسی…</p></main>;
 
   return <main className={styles.page} dir="rtl" data-testid="admin-store">
-    <header className={styles.header}><div><p className={styles.eyebrow}>مدیریت فروشگاه</p><h1>محصولات و موجودی کفش</h1><p>محصولات فروشگاه با فهرست کسب‌وکارهای قدیمی جدا هستند.</p></div><Link className={styles.back} href="/admin">← پنل مدیریت</Link></header>
+    <header className={styles.header}><div><p className={styles.eyebrow}>مدیریت فروشگاه</p><h1>محصولات و موجودی کفش</h1><p>محصولات فروشگاه با فهرست کسب‌وکارهای قدیمی جدا هستند.</p></div><div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}><Link href="/admin/store/orders" style={{ color: '#fff', background: '#08775d', borderRadius: 10, padding: '10px 14px', textDecoration: 'none', fontWeight: 700 }}>مدیریت سفارش‌ها ←</Link><Link className={styles.back} href="/admin">← پنل مدیریت</Link></div></header>
     {error && <div role="alert" className={styles.error}>{error}</div>}{notice && <div role="status" className={styles.notice}>{notice}</div>}
     {!draft ? <section className={styles.catalog} aria-label="فهرست محصولات">
       <div className={styles.sectionHead}><div><h2>فهرست محصولات</h2><span>{products.length.toLocaleString('fa-IR')} محصول</span></div><button className={styles.primary} onClick={() => { setError(''); setDraft(blank()); }}>＋ محصول جدید</button></div>
