@@ -8,11 +8,5 @@
       "runtime": "@vercel/node@5.0.0",
       "maxDuration": 60
     }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api"
-    }
-  ]
+  }
 }
