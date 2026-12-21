@@ -169,6 +169,8 @@ const permissions = [
   { code: 'subscriptions.manage', title: 'مدیریت اشتراک‌ها و تایید پرداخت' },
   { code: 'showcase.manage', title: 'مدیریت ویترین طلایی (ترتیب/اولویت)' },
   { code: 'payments.view', title: 'مشاهده پرداخت‌ها' },
+  { code: 'store.products.manage', title: 'مدیریت محصولات فروشگاه' },
+  { code: 'store.orders.manage', title: 'مشاهده سفارش‌های فروشگاه' },
   { code: 'news.manage', title: 'مدیریت اخبار' },
   { code: 'chat.moderate', title: 'نظارت بر چت' },
   { code: 'reports.handle', title: 'رسیدگی به گزارش‌ها' },

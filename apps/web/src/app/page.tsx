@@ -1,29 +1,14 @@
 import type { Metadata } from 'next';
-import { HomeClient } from '@/components/home-client';
-import { serverApi } from '@/lib/server-data';
+import { HomeStore } from '@/components/storefront';
 import { absoluteUrl, openGraphFor } from '@/lib/site';
-import type { City } from '@/lib/types';
 
 export const metadata: Metadata = {
-  // the brand headline already ends in «شهرجو» — the template must not append it twice
-  title: { absolute: 'شهرجو | آگهی‌ها و کسب‌وکارهای محلی شهرها' },
-  description:
-    'آگهی‌های محلی، خدمات، کسب‌وکارها و اخبار شهر خود را در شهرجو پیدا کنید؛ یا کسب‌وکار و آگهی‌تان را برای همشهری‌ها معرفی کنید.',
+  title: { absolute: 'شهرجو | فروشگاه تخصصی کفش' },
+  description: 'کفش‌هایی برای زندگی واقعی؛ طراحی ماندگار، کیفیت خوب و خرید امن از شهرجو.',
   alternates: { canonical: absoluteUrl('/') },
-  openGraph: openGraphFor({
-    url: absoluteUrl('/'),
-    title: 'شهرجو | آگهی‌ها و کسب‌وکارهای محلی شهرها',
-    description:
-      'آگهی‌های محلی، خدمات، کسب‌وکارها و اخبار شهر خود را در شهرجو پیدا کنید؛ یا کسب‌وکار و آگهی‌تان را برای همشهری‌ها معرفی کنید.',
-  }),
+  openGraph: openGraphFor({ url: absoluteUrl('/'), title: 'شهرجو | فروشگاه تخصصی کفش', description: 'کالکشن کفش‌های روزمره، رسمی و ورزشی شهرجو.' }),
 };
 
-// The city list changes as cities open up — render per request (with Next's
-// data cache) instead of freezing whatever the build machine could reach.
-export const revalidate = 60;
-
-/** First-run city selection (Phase 3): the landing page of the platform. */
-export default async function HomePage() {
-  const cities = await serverApi<City[]>('/cities', 60);
-  return <HomeClient initialCities={cities} />;
+export default function HomePage() {
+  return <HomeStore />;
 }

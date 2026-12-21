@@ -50,6 +50,9 @@ export const DISPLAY_PROFILE: ImageProfile = {
  */
 export const BUSINESS_PROFILE: ImageProfile = { fullEdge: 1000, thumbEdge: 320, quality: 72 };
 
+/** Shoe/product photos use the same card-oriented WebP sizing as business menu items. */
+export const PRODUCT_PROFILE: ImageProfile = { fullEdge: 1000, thumbEdge: 320, quality: 72 };
+
 /**
  * Payment receipts are reviewed in the admin panel and do not need the
  * resolution of a detail-page photo. Keep a readable copy while reducing the

@@ -19,6 +19,7 @@ import { SmsModule } from './sms/sms.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { UsersModule } from './users/users.module';
 import { WallModule } from './wall/wall.module';
+import { StoreModule } from './store/store.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { WallModule } from './wall/wall.module';
     NotificationsModule,
     AdminModule,
     WallModule,
+    StoreModule,
     AnalyticsModule,
   ],
   controllers: [HealthController],
