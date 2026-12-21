@@ -24,7 +24,7 @@ function assertRequiredEnv(config: ConfigService): void {
   }
 }
 
-async function bootstrap(): Promise<void> {
+export async function createApp(): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   assertRequiredEnv(app.get(ConfigService));
@@ -53,9 +53,16 @@ async function bootstrap(): Promise<void> {
   app.useGlobalInterceptors(new TransformInterceptor());
   app.useGlobalFilters(new HttpExceptionFilter());
 
+  return app;
+}
+
+async function bootstrap(): Promise<void> {
+  const app = await createApp();
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port);
   new Logger('Bootstrap').log(`ShahrJo API listening on http://localhost:${port}/api/v1`);
 }
 
-bootstrap();
+if (require.main === module) {
+  bootstrap();
+}
