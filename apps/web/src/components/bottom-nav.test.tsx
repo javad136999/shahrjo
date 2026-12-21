@@ -27,7 +27,7 @@ import { BottomNav } from '@/components/bottom-nav';
 describe('BottomNav', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockPathname.mockReturnValue('/');
+    mockPathname.mockReturnValue('/city/sample-city');
     mockGetLocalCity.mockReturnValue({ id: 5, slug: 'sample-city', name: 'شهر نمونه' });
     mockGetTokens.mockReturnValue({ accessToken: 'a', refreshToken: 'r' });
     mockGetDmUnread.mockResolvedValue({ total: 0 });
@@ -38,6 +38,15 @@ describe('BottomNav', () => {
 
   afterEach(() => {
     window.location.hash = '';
+  });
+
+  it('does not render city-site navigation or request legacy unread counts in the storefront', async () => {
+    mockPathname.mockReturnValue('/');
+    const { container } = render(<BottomNav />);
+    expect(container).toBeEmptyDOMElement();
+    await waitFor(() => expect(mockGetTokens).not.toHaveBeenCalled());
+    expect(mockGetDmUnread).not.toHaveBeenCalled();
+    expect(mockGetWallUnread).not.toHaveBeenCalled();
   });
 
   it('renders the six quick actions with tourism in the bottom bar', () => {
@@ -80,8 +89,8 @@ describe('BottomNav', () => {
     expect(screen.getByTestId('bottom-nav-home')).toHaveAttribute('href', '/');
   });
 
-  it('marks home active on the landing page (and never an ads route)', () => {
-    mockPathname.mockReturnValue('/');
+  it('marks home active on the city dashboard (and never an ads route)', () => {
+    mockPathname.mockReturnValue('/city/sample-city');
     render(<BottomNav />);
     expect(screen.getByTestId('bottom-nav-home')).toHaveClass('is-active');
     expect(screen.getByTestId('bottom-nav-businesses')).not.toHaveClass('is-active');

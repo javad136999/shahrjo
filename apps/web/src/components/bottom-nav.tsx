@@ -13,6 +13,7 @@ import {
   markWallRead,
 } from '@/lib/api';
 import type { LocalCity } from '@/lib/types';
+import { isStorefrontRoute } from '@/components/site-chrome';
 
 interface NavItem {
   id: 'home' | 'wall' | 'messages' | 'businesses' | 'tourism' | 'profile';
@@ -39,6 +40,7 @@ const BADGE_POLL_MS = 30_000;
  */
 export function BottomNav() {
   const pathname = usePathname();
+  const storefront = isStorefrontRoute(pathname);
   const [city, setCity] = useState<LocalCity | null>(null);
   const [hash, setHash] = useState('');
   const [unread, setUnread] = useState<{ dm: number; wall: number }>({ dm: 0, wall: 0 });
@@ -56,6 +58,10 @@ export function BottomNav() {
   };
 
   useEffect(() => {
+    if (storefront) {
+      setCity(null);
+      return;
+    }
     const sync = () => setCity(getLocalCity());
     sync();
     window.addEventListener(CITY_CHANGED_EVENT, sync);
@@ -80,6 +86,10 @@ export function BottomNav() {
   // Clear the wall badge as soon as the user opens the wall. The server stores
   // this visit marker; after leaving, the badge counts only posts created later.
   useEffect(() => {
+    if (storefront) {
+      setUnread({ dm: 0, wall: 0 });
+      return;
+    }
     if (!getTokens()) {
       setUnread({ dm: 0, wall: 0 });
       return;
@@ -141,9 +151,9 @@ export function BottomNav() {
 
   // the pinned bar needs its own space at the bottom of the page on desktop
   useEffect(() => {
-    document.body.classList.toggle('nav-pinned', isCityHome);
+    document.body.classList.toggle('nav-pinned', isCityHome && !storefront);
     return () => document.body.classList.remove('nav-pinned');
-  }, [isCityHome]);
+  }, [isCityHome, storefront]);
 
   const badgeFor = (id: NavItem['id']): number =>
     id === 'messages' ? unread.dm : id === 'wall' ? unread.wall : 0;
@@ -154,6 +164,8 @@ export function BottomNav() {
     // usePathname() leaves the red badge visible until the next poll.
     clearWallBadge();
   };
+
+  if (storefront) return null;
 
   return (
     <nav

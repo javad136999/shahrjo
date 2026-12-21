@@ -88,13 +88,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        {/* Site frame: hidden on full-screen rooms (the city wall chat room). */}
-        <SiteChrome>
+        {/* Store pages bring their own branded header; the shared footer and Enamad stay below. */}
+        <SiteChrome hideOnStorefront>
           <header className="site-header">
             <div className="container header-inner">
-              {/* The first slot on the right is the city the visitor is in.
-                  It is a fixed label, not a link: clicking it goes nowhere —
-                  changing the city lives in the «انتخاب شهر» pill next to it. */}
               <HeaderCity />
               <HeaderPills />
               <HeaderActions />

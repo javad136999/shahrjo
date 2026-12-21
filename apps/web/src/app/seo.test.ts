@@ -151,7 +151,8 @@ describe('per-page SEO (city pages)', () => {
   it('the landing page exposes the confirmed title and a canonical', () => {
     const page = read('page.tsx');
     expect(page).toMatch(/alternates:\s*{\s*canonical:/);
-    expect(page).toContain('آگهی‌ها و کسب‌وکارهای محلی شهرها');
+    expect(page).toContain('شهرجو | فروشگاه تخصصی کفش');
+    expect(page).toContain('کفش‌هایی برای زندگی واقعی');
     expect(page).not.toContain("'use client'");
   });
 
