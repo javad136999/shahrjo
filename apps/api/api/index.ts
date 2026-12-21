@@ -5,7 +5,8 @@ let handlerPromise: Promise<(req: Request, res: Response) => unknown> | undefine
 
 async function getHandler(): Promise<(req: Request, res: Response) => unknown> {
   if (!handlerPromise) {
-    handlerPromise = createApp().then((app) => {
+    handlerPromise = createApp().then(async (app) => {
+      await app.init();
       app.enableShutdownHooks();
       return app.getHttpAdapter().getInstance() as (req: Request, res: Response) => unknown;
     });
