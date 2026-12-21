@@ -167,9 +167,14 @@ export function ProfileView() {
             🔔 اعلان‌ها
           </Link>
           {me.roles.some((r) => r !== 'USER') && (
-            <Link href="/admin" className="btn btn-ghost" data-testid="profile-admin">
-              🛡️ پنل مدیریت
-            </Link>
+            <>
+              <Link href="/admin" className="btn btn-ghost" data-testid="profile-admin">
+                🛡️ پنل مدیریت
+              </Link>
+              <Link href="/admin/store" className="btn btn-ghost" data-testid="profile-admin-store">
+                👟 مدیریت محصولات
+              </Link>
+            </>
           )}
           <button type="button" className="btn btn-ghost" onClick={logout} data-testid="profile-logout">
             خروج از حساب

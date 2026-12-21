@@ -1084,8 +1084,19 @@ model WallRead {
 
 
 // ================= Shoe store (additive e-commerce groundwork) =================
-enum StoreOrderStatus { PENDING_PAYMENT PAID CANCELLED FAILED }
-enum StorePaymentStatus { PENDING SUCCESS FAILED CANCELLED }
+enum StoreOrderStatus {
+  PENDING_PAYMENT
+  PAID
+  CANCELLED
+  FAILED
+}
+
+enum StorePaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+}
 
 model StoreProduct {
   id          Int      @id @default(autoincrement())

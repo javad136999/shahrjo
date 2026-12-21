@@ -76,6 +76,7 @@ export function HeaderActions() {
         className="header-phone header-user__name"
         dir={me.fullName?.trim() ? 'rtl' : 'ltr'}
         title="پروفایل من"
+        aria-label={`پروفایل ${displayName}`}
         data-testid="header-profile"
       >
         <HeaderActionIcon type="user" /> {displayName}

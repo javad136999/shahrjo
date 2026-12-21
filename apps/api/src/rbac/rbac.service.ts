@@ -7,6 +7,11 @@ export interface AdminScope {
   cityId: number | null;
 }
 
+// The owner selected a single operator. Keep this allowlist in the
+// authorization layer as well as the seed so stale admin rows cannot reopen
+// the panel for another phone number.
+export const ADMIN_PHONE = '09174057031';
+
 /**
  * Role/permission resolution from `roles`, `permissions`, `role_permissions`
  * and `admin_users` (scoped by province/city for admin roles).
@@ -19,18 +24,21 @@ export class RbacService {
   async getRoles(userId: number): Promise<string[]> {
     const admin = await this.prisma.adminUser.findUnique({
       where: { userId },
-      include: { role: true },
+      include: { role: true, user: { select: { phone: true } } },
     });
-    if (admin && admin.isActive) return [admin.role.code];
+    if (admin && admin.isActive && admin.user.phone === ADMIN_PHONE) return [admin.role.code];
     return ['USER'];
   }
 
   async getPermissions(userId: number): Promise<string[]> {
     const admin = await this.prisma.adminUser.findUnique({
       where: { userId },
-      include: { role: { include: { permissions: { include: { permission: true } } } } },
+      include: {
+        user: { select: { phone: true } },
+        role: { include: { permissions: { include: { permission: true } } } },
+      },
     });
-    if (admin && admin.isActive) {
+    if (admin && admin.isActive && admin.user.phone === ADMIN_PHONE) {
       return admin.role.permissions.map((rp) => rp.permission.code);
     }
     const userRole = await this.prisma.role.findUnique({
@@ -44,9 +52,9 @@ export class RbacService {
   async getScope(userId: number): Promise<AdminScope | null> {
     const admin = await this.prisma.adminUser.findUnique({
       where: { userId },
-      include: { role: true },
+      include: { role: true, user: { select: { phone: true } } },
     });
-    if (!admin || !admin.isActive) return null;
+    if (!admin || !admin.isActive || admin.user.phone !== ADMIN_PHONE) return null;
     return { role: admin.role.code, provinceId: admin.provinceId, cityId: admin.cityId };
   }
 }

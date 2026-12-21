@@ -19,13 +19,13 @@ describe('RbacService.getRoles', () => {
 
   it("returns the admin's role for active admins", async () => {
     const { service, prisma } = makeService();
-    prisma.adminUser.findUnique.mockResolvedValue({ isActive: true, role: { code: 'CITY_ADMIN' } });
+    prisma.adminUser.findUnique.mockResolvedValue({ isActive: true, role: { code: 'CITY_ADMIN' }, user: { phone: '09174057031' } });
     expect(await service.getRoles(1)).toEqual(['CITY_ADMIN']);
   });
 
   it('falls back to USER for inactive admin rows', async () => {
     const { service, prisma } = makeService();
-    prisma.adminUser.findUnique.mockResolvedValue({ isActive: false, role: { code: 'SUPER_ADMIN' } });
+    prisma.adminUser.findUnique.mockResolvedValue({ isActive: false, role: { code: 'SUPER_ADMIN' }, user: { phone: '09174057031' } });
     expect(await service.getRoles(1)).toEqual(['USER']);
   });
 });
@@ -35,6 +35,7 @@ describe('RbacService.getPermissions', () => {
     const { service, prisma } = makeService();
     prisma.adminUser.findUnique.mockResolvedValue({
       isActive: true,
+      user: { phone: '09174057031' },
       role: {
         permissions: [
           { permission: { code: 'ads.moderate' } },
@@ -53,6 +54,18 @@ describe('RbacService.getPermissions', () => {
     });
     expect(await service.getPermissions(1)).toEqual(['ads.view', 'ads.create']);
   });
+
+  it('does not grant admin permissions to a stale admin row with another phone', async () => {
+    const { service, prisma } = makeService();
+    prisma.adminUser.findUnique.mockResolvedValue({
+      isActive: true,
+      user: { phone: '09120000000' },
+      role: { permissions: [{ permission: { code: 'store.products.manage' } }] },
+    });
+    prisma.role.findUnique.mockResolvedValue({ permissions: [] });
+    expect(await service.getRoles(1)).toEqual(['USER']);
+    expect(await service.getPermissions(1)).toEqual([]);
+  });
 });
 
 describe('RbacService.getScope', () => {
@@ -66,6 +79,7 @@ describe('RbacService.getScope', () => {
     const { service, prisma } = makeService();
     prisma.adminUser.findUnique.mockResolvedValue({
       isActive: true,
+      user: { phone: '09174057031' },
       role: { code: 'CITY_ADMIN' },
       provinceId: 1,
       cityId: 7,
