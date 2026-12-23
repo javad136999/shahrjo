@@ -34,16 +34,11 @@ function parseResponse(raw: string): IpPanelResponse | null {
 }
 
 /**
- * Edge base64-decodes the Authorization header before matching the key, so a
- * raw uuid-style key would be rejected ("Invalid token") unless encoded first.
- * A key already provided in base64 form (as displayed in the KPanel/IPPanel
- * panel) passes through untouched.
+ * The official Edge documentation specifies the API key directly in the
+ * Authorization header (without a Bearer prefix and without transforming it).
  */
 function authHeader(apiKey: string): string {
-  const key = apiKey.trim();
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i.test(key)
-    ? Buffer.from(key, 'utf8').toString('base64')
-    : key;
+  return apiKey.trim();
 }
 
 /** `09XXXXXXXXX` (our normalized form) → E.164 `+989XXXXXXXXX` as required by the API. */
