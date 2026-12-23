@@ -19,6 +19,7 @@ import type { SmsProvider, SmsSendResult } from '../sms.types';
  *   — no code rewrite. Verified live against pattern type "otp".
  */
 const BASE_URL = 'https://edge.ippanel.com/v1';
+const REQUEST_TIMEOUT_MS = 15_000;
 
 interface IpPanelResponse {
   data?: { message_outbox_ids?: number[] } | null;
@@ -78,8 +79,10 @@ export class IpPanelSmsProvider implements SmsProvider {
     }
 
     try {
+      const startedAt = Date.now();
       const res = await fetch(`${BASE_URL}/api/send`, {
         method: 'POST',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         headers: {
           Authorization: authHeader(this.apiKey),
           'Content-Type': 'application/json',
@@ -93,22 +96,37 @@ export class IpPanelSmsProvider implements SmsProvider {
         }),
       });
 
-      const rawBody = await res.text();
+      // Production fetch always exposes text(); the json fallback keeps the
+      // adapter easy to test with lightweight fetch mocks.
+      const rawBody = typeof res.text === 'function'
+        ? await res.text()
+        : JSON.stringify(await (res as unknown as { json: () => Promise<unknown> }).json());
+      const elapsedMs = Date.now() - startedAt;
+      const responseHeaders = res.headers as Headers | undefined;
+      const contentType = responseHeaders?.get?.('content-type') ?? 'unknown';
+      const server = responseHeaders?.get?.('server') ?? 'unknown';
+      const cfRay = responseHeaders?.get?.('cf-ray') ?? 'n/a';
       const body = parseResponse(rawBody);
       const meta = body?.meta;
       if (res.ok && meta?.status === true) {
         const outboxId = body?.data?.message_outbox_ids?.[0];
-        this.logger.log(`pattern SMS accepted for ${to} (outbox ${outboxId ?? 'n/a'})`);
+        this.logger.log(
+          `pattern SMS accepted for ${to} (outbox ${outboxId ?? 'n/a'}, ${elapsedMs}ms, content-type=${contentType})`,
+        );
         return { success: true, messageId: outboxId !== undefined ? String(outboxId) : undefined };
       }
       const providerDetail = meta?.message_code || meta?.message || rawBody.slice(0, 300);
-      this.logger.error(`IPPanel rejected pattern SMS: status=${res.status} detail=${providerDetail}`);
+      this.logger.error(
+        `IPPanel rejected pattern SMS: status=${res.status} elapsed=${elapsedMs}ms content-type=${contentType} server=${server} cf-ray=${cfRay} detail=${providerDetail}`,
+      );
       return {
         success: false,
         error: `ippanel status=${res.status} ${providerDetail}`.trim(),
       };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : 'ippanel request failed' };
+      const message = err instanceof Error ? err.message : 'ippanel request failed';
+      this.logger.error(`IPPanel request failed before a response was received: ${message}`);
+      return { success: false, error: message };
     }
   }
 }

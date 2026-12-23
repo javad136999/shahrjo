@@ -224,7 +224,7 @@ describe('IpPanelSmsProvider', () => {
     });
   });
 
-  it('base64-encodes a raw uuid-style API key for the Authorization header', async () => {
+  it('passes a raw uuid-style API key unchanged in the Authorization header', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: {}, meta: { status: true } }) });
     const raw = '11111111-2222-4333-8444-555555555555';
     const provider = new IpPanelSmsProvider(raw, 'PAT', '+983000505');
@@ -232,7 +232,7 @@ describe('IpPanelSmsProvider', () => {
     await provider.sendOtp('09123456789', '12345');
 
     const init = fetchMock.mock.calls[0][1] as RequestInit & { headers: Record<string, string> };
-    expect(init.headers['Authorization']).toBe(Buffer.from(raw, 'utf8').toString('base64'));
+    expect(init.headers['Authorization']).toBe(raw);
   });
 
   it('passes an already base64-encoded key through unchanged', async () => {
