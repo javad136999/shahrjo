@@ -25,6 +25,14 @@ interface IpPanelResponse {
   meta?: { status?: boolean; message?: string; message_code?: string };
 }
 
+function parseResponse(raw: string): IpPanelResponse | null {
+  try {
+    return JSON.parse(raw) as IpPanelResponse;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Edge base64-decodes the Authorization header before matching the key, so a
  * raw uuid-style key would be rejected ("Invalid token") unless encoded first.
@@ -90,16 +98,19 @@ export class IpPanelSmsProvider implements SmsProvider {
         }),
       });
 
-      const body = (await res.json().catch(() => null)) as IpPanelResponse | null;
+      const rawBody = await res.text();
+      const body = parseResponse(rawBody);
       const meta = body?.meta;
       if (res.ok && meta?.status === true) {
         const outboxId = body?.data?.message_outbox_ids?.[0];
         this.logger.log(`pattern SMS accepted for ${to} (outbox ${outboxId ?? 'n/a'})`);
         return { success: true, messageId: outboxId !== undefined ? String(outboxId) : undefined };
       }
+      const providerDetail = meta?.message_code || meta?.message || rawBody.slice(0, 300);
+      this.logger.error(`IPPanel rejected pattern SMS: status=${res.status} detail=${providerDetail}`);
       return {
         success: false,
-        error: `ippanel status=${res.status} ${meta?.message_code ?? ''} ${meta?.message ?? ''}`.trim(),
+        error: `ippanel status=${res.status} ${providerDetail}`.trim(),
       };
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : 'ippanel request failed' };
