@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { ConsoleSmsProvider } from './console.provider';
-import type { SmsProvider, SmsSendResult } from '../sms.types';
+import type { SmsHealthResult, SmsProvider, SmsSendResult } from '../sms.types';
 
 /**
  * IPPanel / KPanel (Edge) adapter — official docs:
@@ -127,6 +127,39 @@ export class IpPanelSmsProvider implements SmsProvider {
       const message = err instanceof Error ? err.message : 'ippanel request failed';
       this.logger.error(`IPPanel request failed before a response was received: ${message}`);
       return { success: false, error: message };
+    }
+  }
+
+  async checkHealth(): Promise<SmsHealthResult> {
+    const startedAt = Date.now();
+    try {
+      const res = await fetch(`${BASE_URL}/api/acl/auth/check_token`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        headers: {
+          Authorization: authHeader(this.apiKey),
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+      });
+      const elapsedMs = Date.now() - startedAt;
+      const headers = res.headers as Headers | undefined;
+      const contentType = headers?.get?.('content-type') ?? 'unknown';
+      const server = headers?.get?.('server') ?? 'unknown';
+      const requestId = headers?.get?.('x-request-id')
+        ?? headers?.get?.('x-sid')
+        ?? headers?.get?.('cf-ray')
+        ?? undefined;
+
+      const log = `IPPanel health check ${res.ok ? 'passed' : 'failed'}: status=${res.status} elapsed=${elapsedMs}ms content-type=${contentType} server=${server} request-id=${requestId ?? 'n/a'}`;
+      if (res.ok) this.logger.log(log);
+      else this.logger.error(log);
+      return { healthy: res.ok, httpStatus: res.status, contentType, server, requestId, elapsedMs };
+    } catch (err) {
+      const elapsedMs = Date.now() - startedAt;
+      const error = err instanceof Error ? err.message : 'ippanel health check failed';
+      this.logger.error(`IPPanel health check failed before a response: elapsed=${elapsedMs}ms error=${error}`);
+      return { healthy: false, elapsedMs, error };
     }
   }
 }
