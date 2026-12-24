@@ -55,8 +55,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `${SITE_URL}/city/${city.slug}/services`,
   }));
 
+  const products = await serverApi<Array<{ slug: string; updatedAt?: string }>>('/store/products', 0);
+  const productEntries: MetadataRoute.Sitemap = (products ?? []).map((product) => ({
+    url: `${SITE_URL}/products/${encodeURIComponent(product.slug)}`,
+    ...(product.updatedAt ? { lastModified: new Date(product.updatedAt) } : {}),
+  }));
+
   // Category pages are linked from their city directory HTML. Keep sitemap
   // generation bounded to the already-required city lookup, with no per-city
   // category fan-out that could delay crawlers.
-  return [...fixed, ...cityEntries, ...tourismEntries, ...businessDirectories, ...serviceDirectories];
+  return [...fixed, ...cityEntries, ...tourismEntries, ...businessDirectories, ...serviceDirectories, ...productEntries];
 }

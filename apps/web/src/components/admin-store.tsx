@@ -10,7 +10,7 @@ import styles from './admin-store.module.css';
 type Variant = { size: string; color: string; sku: string; stock: number; price?: number };
 type Product = { id: number; name: string; slug: string; brand: string; category: string; description: string; price: number; imageUrl?: string | null; images: string[]; variants: Variant[]; published: boolean };
 type Draft = Omit<Product, 'id'> & { id?: number };
-type Tab = 'products' | 'finance';
+type Tab = 'products' | 'finance' | 'torob';
 
 const blank = (): Draft => ({ name: '', slug: '', brand: '', category: '', description: '', price: 0, images: [], variants: [{ size: '', color: '', sku: '', stock: 0 }], published: false });
 const asArray = (value: unknown): Product[] => Array.isArray(value) ? value : value && typeof value === 'object' && 'items' in value && Array.isArray((value as { items: unknown }).items) ? (value as { items: Product[] }).items : [];
@@ -94,9 +94,14 @@ export function AdminStore() {
     <nav className={styles.tabs} aria-label="بخش‌های مدیریت فروشگاه">
       <button type="button" className={tab === 'products' ? styles.activeTab : styles.tab} onClick={() => setTab('products')}>👟 محصولات و موجودی</button>
       <button type="button" className={tab === 'finance' ? styles.activeTab : styles.tab} onClick={() => { setTab('finance'); if (!finance) void loadFinance(); }}>💳 امور مالی</button>
+      <button type="button" className={tab === 'torob' ? styles.activeTab : styles.tab} onClick={() => setTab('torob')}>اتصال به ترب</button>
     </nav>
     {error && <div role="alert" className={styles.error}>{error}</div>}{notice && <div role="status" className={styles.notice}>{notice}</div>}
-    {tab === 'finance' ? <section className={styles.finance} aria-label="امور مالی فروشگاه">
+    {tab === 'torob' ? <section className={styles.finance} aria-label="اتصال فروشگاه به ترب">
+      <div className={styles.sectionHead}><div><h2>آمادگی اتصال به ترب</h2><span>ترب محصولات فروشگاه‌های اینترنتی دارای اینماد را از صفحات عمومی سایت می‌خواند.</span></div><a className={styles.secondary} href="/sitemap.xml" target="_blank" rel="noreferrer">مشاهده sitemap</a></div>
+      <div className={styles.metrics}><div className={styles.metric}><span>محصولات قابل معرفی</span><strong>{products.filter((product) => product.published && product.variants.some((variant) => variant.stock > 0)).length.toLocaleString('fa-IR')}</strong><small>منتشرشده و دارای موجودی</small></div><div className={styles.metric}><span>صفحه محصول</span><strong>فعال</strong><small>SSR و قابل خزش</small></div><div className={styles.metric}><span>داده ساختاریافته</span><strong>فعال</strong><small>Product و Offer</small></div><div className={styles.metric}><span>sitemap</span><strong>فعال</strong><small>به‌روزرسانی از API واقعی</small></div></div>
+      <div className={styles.notice}>برای شروع همکاری، فروشگاه را در <a href="https://torob.com/sell/" target="_blank" rel="noreferrer">صفحه رسمی ثبت فروشگاه ترب</a> ثبت کنید. تأیید اینماد، بررسی کارشناسان و شارژ حساب ترب خارج از کد سایت انجام می‌شود و تا تأیید ترب، اتصال موفق اعلام نمی‌شود.</div>
+    </section> : tab === 'finance' ? <section className={styles.finance} aria-label="امور مالی فروشگاه">
       <div className={styles.sectionHead}><div><h2>امور مالی فروشگاه</h2><span>گزارش سفارش‌ها و پرداخت‌های واقعی سپال</span></div><button type="button" className={styles.secondary} onClick={() => void loadFinance()} disabled={financeLoading}>↻ بروزرسانی</button></div>
       {financeLoading && !finance ? <p className={styles.state}>در حال دریافت گزارش مالی…</p> : finance ? <>
         <div className={styles.metrics}><div className={styles.metric}><span>فروش قطعی</span><strong>{toman(finance.summary.paidAmount)}</strong><small>{finance.summary.paidCount.toLocaleString('fa-IR')} سفارش پرداخت‌شده</small></div><div className={styles.metric}><span>در انتظار پرداخت</span><strong>{finance.summary.pendingCount.toLocaleString('fa-IR')}</strong><small>سفارش</small></div><div className={styles.metric}><span>لغوشده</span><strong>{finance.summary.cancelledCount.toLocaleString('fa-IR')}</strong><small>سفارش</small></div><div className={styles.metric}><span>ناموفق</span><strong>{finance.summary.failedCount.toLocaleString('fa-IR')}</strong><small>سفارش</small></div></div>
