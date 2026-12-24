@@ -203,7 +203,7 @@ export class AuthService {
     }
 
     const admin = await this.prisma.adminUser.findFirst({
-      where: { isActive: true, role: { code: 'SUPER_ADMIN' }, user: { status: 'ACTIVE' } },
+      where: { isActive: true, role: { code: { in: ['SUPER_ADMIN', 'STORE_ADMIN'] } }, user: { status: 'ACTIVE' } },
       include: { user: true },
       orderBy: { id: 'asc' },
     });
