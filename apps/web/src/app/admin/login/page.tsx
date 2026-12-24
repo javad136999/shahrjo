@@ -37,8 +37,8 @@ export default function AdminLoginPage() {
         <h1>ورود مدیریت شهرجو</h1>
         <p className="muted">این بخش فقط برای مدیر سامانه است.</p>
         <form onSubmit={submit} className="stack-form">
-          <label>نام کاربری<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required /></label>
-          <label>رمز عبور<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
+          <label>نام کاربری<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" dir="ltr" required /></label>
+          <label>رمز عبور<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" dir="ltr" required /></label>
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? 'در حال بررسی…' : 'ورود به پنل مدیریت'}</button>
         </form>
