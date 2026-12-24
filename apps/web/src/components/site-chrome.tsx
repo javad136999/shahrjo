@@ -10,6 +10,11 @@ export function isStorefrontRoute(pathname: string) {
     pathname.startsWith('/orders/') || pathname.startsWith('/payment/') || pathname === '/login';
 }
 
+/** Admin pages are a separate back-office application, not part of the public site chrome. */
+export function isAdminRoute(pathname: string) {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
+
 /**
  * Routes that run as full-screen rooms: no public site header, no footer and
  * no bottom navigation — the room brings its own top bar and composer.
@@ -26,12 +31,13 @@ export function SiteChrome({ children, hideOnStorefront = false }: { children: R
   const pathname = usePathname();
   const fullscreen = FULLSCREEN_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
   const storefront = isStorefrontRoute(pathname);
+  const admin = isAdminRoute(pathname);
 
   useEffect(() => {
-    document.body.classList.toggle('wall-screen', fullscreen);
+    document.body.classList.toggle('wall-screen', fullscreen || admin);
     return () => document.body.classList.remove('wall-screen');
-  }, [fullscreen]);
+  }, [fullscreen, admin]);
 
-  if (fullscreen || (hideOnStorefront && storefront)) return null;
+  if (fullscreen || admin || (hideOnStorefront && storefront)) return null;
   return <>{children}</>;
 }
