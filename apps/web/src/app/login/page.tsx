@@ -1,15 +1,8 @@
-import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { LoginForm } from '@/components/login-form';
 
-export const metadata: Metadata = {
-  title: 'ورود',
-};
+export const metadata: Metadata = { title: 'خرید مهمان | فروشگاه شهرجو' };
 
 export default function LoginPage() {
-  return (
-    <Suspense fallback={null}>
-      <LoginForm />
-    </Suspense>
-  );
+  redirect('/cart');
 }
