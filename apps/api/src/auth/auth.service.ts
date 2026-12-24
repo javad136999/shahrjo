@@ -2,7 +2,7 @@ import { HttpException, HttpStatus, Inject, Injectable, Logger } from '@nestjs/c
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { User } from '@prisma/client';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { hmacOtp, hmacToken, normalizePhone, parseTtlMs, safeEqualHex, generateOtpCode } from '../common/utils';
 import { PrismaService } from '../prisma/prisma.service';
 import { grantReferralMilestones } from '../referrals/referrals.module';
@@ -189,6 +189,29 @@ export class AuthService {
     return this.issueTokens(user, input.ip, input.userAgent);
   }
 
+  // ================= admin username/password =================
+
+  async adminLogin(input: { username: string; password: string; ip: string; userAgent?: string }): Promise<AuthTokens> {
+    const expectedUsername = this.config.get<string>('ADMIN_USERNAME');
+    const expectedPassword = this.config.get<string>('ADMIN_PASSWORD');
+    if (!expectedUsername || !expectedPassword) throw new HttpException('Admin login is not configured', HttpStatus.SERVICE_UNAVAILABLE);
+
+    const usernameOk = this.secretMatches(input.username.trim(), expectedUsername);
+    const passwordOk = this.secretMatches(input.password, expectedPassword);
+    if (!usernameOk || !passwordOk) {
+      throw new HttpException({ code: 'INVALID_ADMIN_CREDENTIALS', message: 'نام کاربری یا رمز عبور مدیر نادرست است' }, HttpStatus.UNAUTHORIZED);
+    }
+
+    const admin = await this.prisma.adminUser.findFirst({
+      where: { isActive: true, role: { code: 'SUPER_ADMIN' }, user: { status: 'ACTIVE' } },
+      include: { user: true },
+      orderBy: { id: 'asc' },
+    });
+    if (!admin) throw new HttpException('Active super admin is not configured', HttpStatus.SERVICE_UNAVAILABLE);
+    const user = await this.prisma.user.update({ where: { id: admin.user.id }, data: { lastLoginAt: new Date() } });
+    return this.issueTokens(user, input.ip, input.userAgent);
+  }
+
   // ================= refresh (rotating) =================
 
   async refresh(input: { refreshToken: string; ip: string; userAgent?: string }): Promise<AuthTokens> {
@@ -292,6 +315,12 @@ export class AuthService {
         cityId: user.cityId,
       },
     };
+  }
+
+  private secretMatches(candidate: string, expected: string): boolean {
+    const a = Buffer.from(candidate);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
   }
 
   private requirePhone(raw: string): string {

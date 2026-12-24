@@ -631,6 +631,11 @@ export async function getCityMap(slug: string): Promise<CityMapData> {
   return request<CityMapData>('GET', `/map?city=${encodeURIComponent(slug)}`, { cache: 'no-store' });
 }
 
+export async function adminLogin(username: string, password: string): Promise<void> {
+  const result = await api.post<{ accessToken: string; refreshToken: string }>('/auth/admin-login', { username, password });
+  setTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
+}
+
 export async function sendOtp(phone: string): Promise<{
   sent: true;
   cooldownSeconds: number;

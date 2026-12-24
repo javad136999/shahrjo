@@ -83,7 +83,7 @@ export function AdminBusinessCreate() {
   // login gate + pickers
   useEffect(() => {
     if (!getTokens()) {
-      router.replace('/login?next=/admin/business/new');
+      router.replace('/admin/admin/login?next=/admin/business/new');
       return;
     }
     let alive = true;

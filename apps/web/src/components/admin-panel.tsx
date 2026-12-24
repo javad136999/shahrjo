@@ -137,7 +137,7 @@ export function AdminPanel() {
 
   useEffect(() => {
     if (!getTokens()) {
-      router.replace('/login?next=/admin');
+      router.replace('/admin/login?next=/admin');
       return;
     }
     let alive = true;

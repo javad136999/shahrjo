@@ -3,7 +3,7 @@ import type { User } from '@prisma/client';
 import { ClientIp } from '../common/client-ip.decorator';
 import { CurrentUser, Public } from '../common/decorators';
 import { AuthService } from './auth.service';
-import { RefreshTokenDto, SendOtpDto, VerifyOtpDto } from './dto/auth.dto';
+import { AdminLoginDto, RefreshTokenDto, SendOtpDto, VerifyOtpDto } from './dto/auth.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -25,6 +25,17 @@ export class AuthController {
     @Headers('user-agent') userAgent?: string,
   ): ReturnType<AuthService['verifyOtp']> {
     return this.auth.verifyOtp({ phone: dto.phone, code: dto.code, ip, userAgent, referralCode: dto.referralCode });
+  }
+
+  @Public()
+  @Post('admin-login')
+  @HttpCode(200)
+  adminLogin(
+    @Body() dto: AdminLoginDto,
+    @ClientIp() ip: string,
+    @Headers('user-agent') userAgent?: string,
+  ): ReturnType<AuthService['adminLogin']> {
+    return this.auth.adminLogin({ username: dto.username, password: dto.password, ip, userAgent });
   }
 
   @Public()

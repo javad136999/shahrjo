@@ -47,3 +47,15 @@ export class UpdateProfileDto {
   @Min(1)
   cityId?: number;
 }
+
+export class AdminLoginDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  username!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  password!: string;
+}

@@ -32,7 +32,7 @@ export function AdminStore() {
   }, []);
 
   useEffect(() => {
-    if (!getTokens()) { router.replace('/login?next=/admin/store'); return; }
+    if (!getTokens()) { router.replace('/admin/admin/login?next=/admin/store'); return; }
     let active = true;
     getProfile().then((me: MeResponse) => {
       if (!active) return;
