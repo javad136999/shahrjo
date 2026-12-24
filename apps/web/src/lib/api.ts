@@ -636,6 +636,15 @@ export async function adminLogin(username: string, password: string): Promise<vo
   setTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
 }
 
+export type StoreFinance = {
+  summary: { paidCount: number; paidAmount: number; pendingCount: number; cancelledCount: number; failedCount: number };
+  orders: Array<{ id: number; invoiceNumber: string; status: string; customerName: string; mobile: string; amount: number; createdAt: string; attempts: Array<{ status: string; referenceNumber: string | null; verifiedAt: string | null }> }>;
+};
+
+export async function getStoreFinance(): Promise<StoreFinance> {
+  return api.get<StoreFinance>('/store/admin/finance', { cache: 'no-store' });
+}
+
 export async function sendOtp(phone: string): Promise<{
   sent: true;
   cooldownSeconds: number;

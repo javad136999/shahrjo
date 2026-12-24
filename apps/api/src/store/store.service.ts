@@ -105,4 +105,24 @@ export class StoreService {
     return { status: 'PAID', invoiceNumber: attempt.invoiceNumber };
   }
   async adminOrders() { const rows = await this.prisma.storeOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { items: true, attempts: { select: { id: true, status: true, referenceNumber: true, verifiedAt: true, createdAt: true } } } }); return rows.map(o => ({ ...o, amount: safeRial(o.amount), items: o.items.map(i => ({ ...i, unitPrice: safeRial(i.unitPrice) })) })); }
+
+  async adminFinance() {
+    const [paid, pending, cancelled, failed, orders] = await Promise.all([
+      this.prisma.storeOrder.aggregate({ where: { status: 'PAID' }, _count: { _all: true }, _sum: { amount: true } }),
+      this.prisma.storeOrder.count({ where: { status: 'PENDING_PAYMENT' } }),
+      this.prisma.storeOrder.count({ where: { status: 'CANCELLED' } }),
+      this.prisma.storeOrder.count({ where: { status: 'FAILED' } }),
+      this.prisma.storeOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 100, select: { id: true, invoiceNumber: true, status: true, customerName: true, mobile: true, amount: true, createdAt: true, attempts: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, referenceNumber: true, verifiedAt: true } } } }),
+    ]);
+    return {
+      summary: {
+        paidCount: paid._count._all,
+        paidAmount: safeRial(paid._sum.amount ?? 0n),
+        pendingCount: pending,
+        cancelledCount: cancelled,
+        failedCount: failed,
+      },
+      orders: orders.map(order => ({ ...order, amount: safeRial(order.amount) })),
+    };
+  }
 }

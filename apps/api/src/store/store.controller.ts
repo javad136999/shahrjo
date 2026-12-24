@@ -20,4 +20,5 @@ export class StoreController {
   @Post('admin/products') @RequirePermissions('store.products.manage') createProduct(@Body() dto: Parameters<StoreService['adminCreate']>[0]) { return this.store.adminCreate(dto); }
   @Patch('admin/products/:id') @RequirePermissions('store.products.manage') updateProduct(@Param('id', ParseIntPipe) id: number, @Body() dto: Parameters<StoreService['adminCreate']>[0]) { return this.store.adminUpdate(id, dto); }
   @Get('admin/orders') @RequirePermissions('store.orders.manage') adminOrders() { return this.store.adminOrders(); }
+  @Get('admin/finance') @RequirePermissions('store.orders.manage') adminFinance() { return this.store.adminFinance(); }
 }
